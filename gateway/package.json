@@ -12,14 +12,14 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@fastify/cors": "^11.4.1",
+    "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.0",
-    "@fastify/http-proxy": "^11.6.6",
-    "@fastify/rate-limit": "^11.2.2",
+    "@fastify/http-proxy": "^11.7.0",
+    "@fastify/rate-limit": "^11.3.0",
     "@nursery-co/platform": "*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
-    "dotenv": "^18.0.8",
+    "dotenv": "^18.0.10",
     "fastify": "^5.6.0",
     "reflect-metadata": "^0.2.2"
   },
@@ -28,6 +28,6 @@
     "eslint": "^9.39.0",
     "tsx": "^4.20.6",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.46.0"
+    "typescript-eslint": "^8.74.0"
   }
 }
