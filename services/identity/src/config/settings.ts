@@ -20,6 +20,9 @@ export interface IdentitySettings {
   otpMaxAttempts: number;
   otpResendSeconds: number;
   otpMaxPerPhonePerHour: number;
+  /** Platform-wide ceilings on codes sent; 0 disables. See smsBudgetWaitSeconds. */
+  otpMaxPerHourGlobal: number;
+  otpMaxPerDayGlobal: number;
   otpPepper: string;
   signupTokenTtlSeconds: number;
 }
@@ -36,6 +39,8 @@ export function settingsFrom(config: ConfigService): IdentitySettings {
     otpMaxAttempts: config.getOrThrow<number>("OTP_MAX_ATTEMPTS"),
     otpResendSeconds: config.getOrThrow<number>("OTP_RESEND_SECONDS"),
     otpMaxPerPhonePerHour: config.getOrThrow<number>("OTP_MAX_PER_PHONE_PER_HOUR"),
+    otpMaxPerHourGlobal: config.getOrThrow<number>("OTP_MAX_PER_HOUR_GLOBAL"),
+    otpMaxPerDayGlobal: config.getOrThrow<number>("OTP_MAX_PER_DAY_GLOBAL"),
     otpPepper: config.getOrThrow<string>("OTP_PEPPER"),
     signupTokenTtlSeconds: config.getOrThrow<number>("SIGNUP_TOKEN_TTL_SECONDS"),
   };

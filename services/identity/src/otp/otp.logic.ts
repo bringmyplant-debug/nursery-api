@@ -62,8 +62,37 @@ export function resendWaitSeconds(lastCreatedAt: Date | null, now: Date, cooldow
  * `recentCreatedAt` is every challenge created in the last hour, oldest first.
  */
 export function hourlyWaitSeconds(recentCreatedAt: Date[], now: Date, maxPerHour: number): number {
-  if (recentCreatedAt.length < maxPerHour) return 0;
-  // The slot that frees first is the one `maxPerHour` places from the end.
-  const blocking = recentCreatedAt[recentCreatedAt.length - maxPerHour];
-  return Math.max(1, Math.ceil((blocking.getTime() + 3_600_000 - now.getTime()) / 1000));
+  return windowWaitSeconds(recentCreatedAt, now, maxPerHour, 3_600_000);
+}
+
+/**
+ * Seconds until a sliding window frees a slot, or 0 if one is free.
+ * `createdAt` is every challenge created inside the window, oldest first.
+ */
+export function windowWaitSeconds(createdAt: Date[], now: Date, max: number, windowMs: number): number {
+  if (createdAt.length < max) return 0;
+  // The slot that frees first is the one `max` places from the end.
+  const blocking = createdAt[createdAt.length - max];
+  return Math.max(1, Math.ceil((blocking.getTime() + windowMs - now.getTime()) / 1000));
+}
+
+/**
+ * Seconds until the platform-wide SMS budget frees a slot, or 0 if there is room.
+ *
+ * Every code sent costs money, and the per-number and per-address limits cannot
+ * stop someone who rotates both. This is the backstop: a ceiling the owner picks,
+ * so the worst case an attacker can cost is a known number. `createdAt` is every
+ * challenge created in the last 24 hours across all numbers, oldest first.
+ * A limit of 0 disables that window.
+ */
+export function smsBudgetWaitSeconds(
+  createdAt: Date[],
+  now: Date,
+  limits: { perHour: number; perDay: number },
+): number {
+  const hourAgo = now.getTime() - 3_600_000;
+  const inHour = createdAt.filter((d) => d.getTime() > hourAgo);
+  const hourly = limits.perHour > 0 ? windowWaitSeconds(inHour, now, limits.perHour, 3_600_000) : 0;
+  const daily = limits.perDay > 0 ? windowWaitSeconds(createdAt, now, limits.perDay, 86_400_000) : 0;
+  return Math.max(hourly, daily);
 }

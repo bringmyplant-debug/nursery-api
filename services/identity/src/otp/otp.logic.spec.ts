@@ -4,6 +4,8 @@ import {
   generateCode,
   hashCode,
   hourlyWaitSeconds,
+  smsBudgetWaitSeconds,
+  windowWaitSeconds,
   resendWaitSeconds,
 } from "./otp.logic";
 
@@ -107,5 +109,47 @@ describe("hourlyWaitSeconds", () => {
     const recent = [at(50), at(40), at(30), at(20), at(10)]; // oldest first
     // Oldest was 50 minutes ago, so a slot frees in 10 minutes.
     expect(hourlyWaitSeconds(recent, now, 5)).toBe(600);
+  });
+});
+
+describe("smsBudgetWaitSeconds", () => {
+  const now = new Date("2026-11-15T10:30:00Z");
+  const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000);
+  const limits = { perHour: 3, perDay: 5 };
+
+  it("has room while under both ceilings", () => {
+    expect(smsBudgetWaitSeconds([minutesAgo(30), minutesAgo(10)], now, limits)).toBe(0);
+  });
+
+  it("blocks on the hourly ceiling until the earliest counted code ages out of the hour", () => {
+    // Three in the last hour; the oldest was 50 minutes ago, so 10 minutes.
+    expect(smsBudgetWaitSeconds([minutesAgo(50), minutesAgo(30), minutesAgo(10)], now, limits)).toBe(600);
+  });
+
+  it("blocks on the daily ceiling even when the hour is quiet", () => {
+    // Five spread over the day, none in the last hour: hourly has room, daily does not.
+    const spread = [600, 500, 400, 300, 200].map(minutesAgo); // oldest first
+    // Oldest was 600 min ago, a slot frees at 24h = 1440 min, so 840 min = 50 400 s.
+    expect(smsBudgetWaitSeconds(spread, now, limits)).toBe(840 * 60);
+  });
+
+  it("takes the longer of the two waits when both are exceeded", () => {
+    const heavy = [1000, 900, 800, 700, 50, 30, 10].map(minutesAgo);
+    expect(smsBudgetWaitSeconds(heavy, now, limits)).toBeGreaterThan(600);
+  });
+
+  it("treats a limit of 0 as disabled", () => {
+    const many = Array.from({ length: 50 }, (_, i) => minutesAgo(i));
+    expect(smsBudgetWaitSeconds(many, now, { perHour: 0, perDay: 0 })).toBe(0);
+    expect(smsBudgetWaitSeconds(many, now, { perHour: 0, perDay: 50 })).toBeGreaterThan(0);
+  });
+});
+
+describe("windowWaitSeconds", () => {
+  it("is the generic form of hourlyWaitSeconds", () => {
+    const now = new Date("2026-11-15T10:30:00Z");
+    const recent = [new Date(now.getTime() - 50 * 60_000)];
+    expect(windowWaitSeconds(recent, now, 1, 3_600_000)).toBe(600);
+    expect(windowWaitSeconds(recent, now, 2, 3_600_000)).toBe(0);
   });
 });

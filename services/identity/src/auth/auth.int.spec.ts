@@ -56,6 +56,8 @@ const settings: IdentitySettings = {
   otpMaxAttempts: 5,
   otpResendSeconds: 30,
   otpMaxPerPhonePerHour: 5,
+  otpMaxPerHourGlobal: 0,
+  otpMaxPerDayGlobal: 0,
   otpPepper: "test-pepper-0123456789-0123456789-xyz",
   signupTokenTtlSeconds: 600,
 };
@@ -193,6 +195,22 @@ describe("identity: against Postgres", () => {
       expect(await errorCode(auth.requestOtp(PHONE))).toBe("too_many_requests");
       advance(3600);
       await expect(auth.requestOtp(PHONE)).resolves.toBeDefined();
+    });
+
+    it("stops sending to anyone once the platform-wide budget is spent, then recovers", async () => {
+      // A separate service with a tight ceiling: three codes an hour, across all numbers.
+      const capped = new OtpService(prisma, sms, { ...settings, otpMaxPerHourGlobal: 3, otpMaxPerDayGlobal: 0 }, clock);
+      const cappedAuth = new AuthService(prisma, capped, tokens, settings, clock);
+
+      // Different numbers, so no per-phone limit can be what stops it.
+      for (const phone of ["9876543210", "9123456789", "9988776655"]) await cappedAuth.requestOtp(phone);
+      expect(sms.sent).toHaveLength(3);
+
+      expect(await errorCode(cappedAuth.requestOtp("9000000009"))).toBe("too_many_requests");
+      expect(sms.sent).toHaveLength(3); // refused before anything was sent
+
+      advance(3601);
+      await expect(cappedAuth.requestOtp("9000000009")).resolves.toBeDefined();
     });
 
     it("kills the previous code when a new one is requested", async () => {

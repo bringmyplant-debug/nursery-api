@@ -65,6 +65,24 @@ export class IdentityEnv extends ServiceEnv {
   @Max(50)
   OTP_MAX_PER_PHONE_PER_HOUR = 5;
 
+  /**
+   * Platform-wide cap on one-time codes sent per hour and per day (0 disables).
+   * A cost backstop against someone rotating numbers and addresses to run up the
+   * SMS bill. The trade-off is deliberate: hitting it also blocks real sign-ins
+   * until the window moves, so set it well above genuine peak traffic.
+   */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  OTP_MAX_PER_HOUR_GLOBAL = 1000;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  OTP_MAX_PER_DAY_GLOBAL = 5000;
+
   /** Keys the stored hash of each code. */
   @IsString()
   @MinLength(32, { message: "OTP_PEPPER must be at least 32 characters." })

@@ -11,6 +11,7 @@ import {
   hashCode,
   hourlyWaitSeconds,
   resendWaitSeconds,
+  smsBudgetWaitSeconds,
 } from "./otp.logic";
 import type { SmsProvider } from "./sms.provider";
 
@@ -42,7 +43,8 @@ export class OtpService {
 
   async issue(phone: string): Promise<OtpIssued> {
     const now = this.now();
-    const { otpResendSeconds, otpMaxPerPhonePerHour, otpTtlSeconds, otpLength, otpPepper } = this.settings;
+    const { otpResendSeconds, otpMaxPerPhonePerHour, otpMaxPerHourGlobal, otpMaxPerDayGlobal, otpTtlSeconds, otpLength, otpPepper } =
+      this.settings;
 
     const id = randomUUID();
     const code = generateCode(otpLength);
@@ -70,6 +72,26 @@ export class OtpService {
         otpMaxPerPhonePerHour,
       );
       if (hourly > 0) throw AuthError.tooManyRequests(hourly);
+
+      // The platform-wide cost ceiling. Counted from the table inside the
+      // same transaction; concurrent requests for *different* numbers can
+      // overshoot it by roughly the concurrency, which is fine for a backstop.
+      if (otpMaxPerHourGlobal > 0 || otpMaxPerDayGlobal > 0) {
+        const sent = await tx.otpChallenge.findMany({
+          where: { createdAt: { gt: new Date(now.getTime() - 86_400_000) } },
+          orderBy: { createdAt: "asc" },
+          select: { createdAt: true },
+        });
+        const wait = smsBudgetWaitSeconds(
+          sent.map((r) => r.createdAt),
+          now,
+          { perHour: otpMaxPerHourGlobal, perDay: otpMaxPerDayGlobal },
+        );
+        if (wait > 0) {
+          this.logger.error(`SMS budget reached (${otpMaxPerHourGlobal}/hour, ${otpMaxPerDayGlobal}/day): refusing new codes for ${wait}s`);
+          throw AuthError.tooManyRequests(wait);
+        }
+      }
 
       // Only the newest code is ever valid. Without this, every code ever
       // requested would stay guessable until it expired.
