@@ -1,0 +1,145 @@
+# Production stack for ONE server (an EC2 instance). Postgres is NOT in here:
+# use a managed database (Amazon RDS) and point the *_DATABASE_URL values at it.
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Only Caddy publishes ports (80, 443). The web app, gateway, the four services
+# and NATS are reachable only on the compose network, so the API is never
+# exposed to the internet directly.
+name: nursery
+
+x-backend: &backend
+  image: nursery-api:latest
+  restart: unless-stopped
+  depends_on:
+    nats:
+      condition: service_healthy
+  environment: &backend-env
+    NODE_ENV: production
+    NATS_URL: nats://nats:4222
+    INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set INTERNAL_API_TOKEN}
+
+services:
+  # Builds the shared image once; the other backend services reuse it.
+  gateway:
+    <<: *backend
+    build: .
+    working_dir: /app/gateway
+    environment:
+      <<: *backend-env
+      PORT: "4000"
+      PARTNER_URL: http://partner:4101
+      INVENTORY_URL: http://inventory:4102
+      CATALOGUE_URL: http://catalogue:4103
+      IDENTITY_URL: http://identity:4104
+      # Only the web container (on the compose network) may set the client IP.
+      TRUST_PROXY: loopback,uniquelocal
+      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN}
+    depends_on:
+      nats:
+        condition: service_healthy
+
+  identity:
+    <<: *backend
+    working_dir: /app/services/identity
+    environment:
+      <<: *backend-env
+      PORT: "4104"
+      DATABASE_URL: ${IDENTITY_DATABASE_URL:?set IDENTITY_DATABASE_URL}
+      JWT_PRIVATE_KEY_PATH: /run/keys/jwt-private.pem
+      JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+      OTP_PEPPER: ${OTP_PEPPER:?set OTP_PEPPER}
+      SMS_PROVIDER: ${SMS_PROVIDER:-msg91}
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-}
+      MSG91_TEMPLATE_ID: ${MSG91_TEMPLATE_ID:-}
+      MSG91_OTP_VARIABLE: ${MSG91_OTP_VARIABLE:-OTP}
+      OTP_MAX_PER_HOUR_GLOBAL: ${OTP_MAX_PER_HOUR_GLOBAL:-1000}
+      OTP_MAX_PER_DAY_GLOBAL: ${OTP_MAX_PER_DAY_GLOBAL:-5000}
+    volumes:
+      - ./.keys:/run/keys:ro
+
+  partner:
+    <<: *backend
+    working_dir: /app/services/partner
+    environment:
+      <<: *backend-env
+      PORT: "4101"
+      DATABASE_URL: ${PARTNER_DATABASE_URL:?set PARTNER_DATABASE_URL}
+      JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+    volumes:
+      - ./.keys/jwt-public.pem:/run/keys/jwt-public.pem:ro
+
+  inventory:
+    <<: *backend
+    working_dir: /app/services/inventory
+    environment:
+      <<: *backend-env
+      PORT: "4102"
+      DATABASE_URL: ${INVENTORY_DATABASE_URL:?set INVENTORY_DATABASE_URL}
+
+  catalogue:
+    <<: *backend
+    working_dir: /app/services/catalogue
+    environment:
+      <<: *backend-env
+      PORT: "4103"
+      DATABASE_URL: ${CATALOGUE_DATABASE_URL:?set CATALOGUE_DATABASE_URL}
+
+  nats:
+    image: nats:2.15.2-alpine
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build:
+      context: ../nursery-web
+      dockerfile: Dockerfile
+    image: nursery-web:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      GATEWAY_URL: http://gateway:4000
+      NEXT_PUBLIC_PLANT_MODELS: glb
+    depends_on:
+      - gateway
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+
+  # One-off: `docker compose -f docker-compose.prod.yml --profile tools run --rm migrate`
+  migrate:
+    <<: *backend
+    profiles: ["tools"]
+    restart: "no"
+    working_dir: /app
+    command: ["sh", "scripts/migrate-prod.sh"]
+    environment:
+      <<: *backend-env
+      PARTNER_DATABASE_URL: ${PARTNER_DATABASE_URL:?}
+      INVENTORY_DATABASE_URL: ${INVENTORY_DATABASE_URL:?}
+      CATALOGUE_DATABASE_URL: ${CATALOGUE_DATABASE_URL:?}
+      IDENTITY_DATABASE_URL: ${IDENTITY_DATABASE_URL:?}
+
+volumes:
+  nats-data:
+  caddy-data:
+  caddy-config:

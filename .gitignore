@@ -18,3 +18,4 @@ coverage
 
 # JWT signing keys: generated locally by scripts/generate-jwt-keys.js, never committed.
 .keys/
+!.env.production.example

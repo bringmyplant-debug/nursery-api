@@ -12,6 +12,8 @@ export default defineConfig({
   migrations: { path: "prisma/migrations" },
   datasource: {
     url: process.env.DATABASE_URL ?? "",
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? "",
+    // Only `prisma migrate dev` needs a shadow database. `migrate deploy` (production)
+    // rejects an empty one, so leave the key out unless it is actually set.
+    ...(process.env.SHADOW_DATABASE_URL ? { shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL } : {}),
   },
 });

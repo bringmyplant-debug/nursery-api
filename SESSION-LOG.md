@@ -9,6 +9,21 @@ uncommitted, and what is blocked on the owner. End with a **NEXT** section: the
 
 ---
 
+## 2026-12-02 — AWS deployment files and guide
+
+Owner was in the AWS console asking for step-by-step deployment. Added: `nursery-api/Dockerfile` (one image for gateway and the four services), `.dockerignore`, `docker-compose.prod.yml` (web, gateway, services, NATS, Caddy; only Caddy publishes ports; RDS for Postgres), `Caddyfile`, `scripts/migrate-prod.sh`, `.env.production.example`, `nursery-web/Dockerfile` + `.dockerignore`, `output: "standalone"` in `next.config.ts`, and `docs/DEPLOY-AWS.md`. The RDS provisioning script gained `GRANT role TO CURRENT_USER` (RDS's master user must be a member of a role to own a database as it).
+**Verified:** web standalone build runs outside Docker (pages, static, /draco, prod headers incl. HSTS all 200/present); compose file parses; shell scripts pass `sh -n`/`bash -n`; tsc clean.
+**Update, same day, with Docker running:** both images build; the full prod compose stack ran locally (services healthy, gateway to all four, web to gateway, Caddy HTTPS + headers, only Caddy publishes ports); migrations apply to empty databases. Found and fixed: (1) `prisma migrate deploy` rejected the empty `shadowDatabaseUrl` that every `prisma.config.ts` set (BUG-025); (2) the web app's tests relied on test types that only existed because the retired monolith installs them, so an isolated web install could not type-check (BUG-026); (3) the image lacked OpenSSL for Prisma's migration engine. **Still NOT verified:** the RDS script against RDS, MSG91, Let's Encrypt, anything on EC2. Order of `build` vs `up` matters (documented). Whole dependency tree is in the runtime image (Prisma CLI needed for migrations): slimming is later.
+**Uncommitted:** all of it, plus everything from the audit entry below.
+
+### NEXT
+
+1. Follow the owner's first real AWS deploy output; fix what it finds.
+2. Order service, addresses, payments: still blocked on the owner's payment and seller-disclosure decisions (see state-of-the-system).
+3. Then the items in the audit entry below.
+
+---
+
 ## 2026-11-22 (later) — audit and seven improvement loops
 
 Asked for a full audit then plan, self-review, and plan/execute/test loops. Plan, self-critique and results are in `docs/AUDIT-2026-11-22.md`. Defects logged as BUG-017 to BUG-024 in `Bugs.md` (5 open, 19 closed, 2 accepted).

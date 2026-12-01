@@ -11,9 +11,9 @@ Every defect found, whether it reached a build or was caught during development.
 | | Count |
 |---|---|
 | **Open** | 5 |
-| **Closed** | 19 |
+| **Closed** | 21 |
 | **Accepted / won't fix** | 2 |
-| **Total logged** | 26 |
+| **Total logged** | 28 |
 
 <!--
 Recount with (run at the repo root):
@@ -46,7 +46,7 @@ Classes seen so far: cross-app schema drift, layout overflow, image processing,
 render-phase and hydration, CSS cascade, wrong input used, incomplete rename,
 missing test coverage, concurrency and idempotency, config and deploy,
 infrastructure and resilience, tooling, unwired features, environment noise.
-Next id: **BUG-025** (accepted entries use BUG-A03 next).
+Next id: **BUG-027** (accepted entries use BUG-A03 next).
 
 ---
 
@@ -106,6 +106,24 @@ has 45 (the redirect sanitiser and phone handling only). Nothing covers
 **Class:** Missing test coverage · **Status:** OPEN (partly addressed)
 
 ## Closed
+
+### BUG-025 — `prisma migrate deploy` failed in production: empty shadow database URL · HIGH · all services
+**Symptom:** the first production migration run stopped with "`datasource.shadowDatabaseUrl` in `prisma.config.ts` must not be an empty string."
+**Cause:** every service's `prisma.config.ts` set `shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? ""`; production has no shadow database.
+**Fix:** the key is only set when the variable is.
+**Found by:** running the production compose `migrate` job in Docker. Local dev never hit it because dev sets the variable.
+**Verified:** migrations then applied to empty probe databases for all four services (partner with PostGIS), and report "No pending migrations" on a second run.
+**Files:** `nursery-api/services/*/prisma.config.ts`
+**Class:** Config, env and deploy · **Status:** FIXED (working tree)
+
+### BUG-026 — The web app could not type-check on its own · MEDIUM · web
+**Symptom:** `next build` in an isolated install (the Docker image) failed with "Cannot find name 'describe'" in the two test files.
+**Cause:** the tests used vitest globals but the web workspace declares no test types; they resolved locally only because the retired `apps/api` monolith installs `@types/jest` into the shared `node_modules`.
+**Fix:** the tests import `describe`, `it`, `expect` from `vitest` explicitly.
+**Found by:** building the web Docker image.
+**Verified:** `tsc`, 45 tests, then the image build succeeded.
+**Files:** `nursery-web/apps/web/src/lib/auth/{phone,safe-redirect}.test.ts`
+**Class:** Build, tooling and process · **Status:** FIXED (working tree)
 
 ### BUG-017 — Next.js 16.3.8 shipped with a critical advisory set · CRITICAL · web
 **Symptom:** `npm audit --omit=dev` reported 1 critical: unauthenticated remote code execution through image optimisation (SVG) and `use cache`, a Server Actions denial of service, and cache and cookie disclosure issues.

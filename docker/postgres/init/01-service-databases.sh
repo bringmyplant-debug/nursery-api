@@ -24,6 +24,7 @@ create_service_database() {
 
   admin --dbname postgres <<SQL
 CREATE ROLE ${role} LOGIN PASSWORD '${password}';
+GRANT ${role} TO CURRENT_USER;
 
 -- template0, not the default template1: the postgis image preloads
 -- extensions into template1, and a database that inherits extensions it

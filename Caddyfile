@@ -1,0 +1,5 @@
+# Automatic HTTPS (Let's Encrypt) for $DOMAIN. DNS must already point here.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
