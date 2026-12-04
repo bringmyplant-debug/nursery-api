@@ -14,16 +14,16 @@
   },
   "dependencies": {
     "@fastify/helmet": "^13.2.0",
-    "@fastify/static": "^10.1.6",
+    "@fastify/static": "^10.1.12",
     "fastify": "^5.6.0",
     "jsonwebtoken": "^9.0.3",
-    "@nats-io/jetstream": "^3.4.0",
-    "@nats-io/transport-node": "^3.4.0",
-    "@nestjs/common": "^12.4.0",
+    "@nats-io/jetstream": "^3.5.0",
+    "@nats-io/transport-node": "^3.5.0",
+    "@nestjs/common": "^12.6.2",
     "@nestjs/config": "^12.1.1",
-    "@nestjs/core": "^12.4.0",
-    "@nestjs/platform-fastify": "^12.4.0",
-    "@nestjs/swagger": "^12.1.1",
+    "@nestjs/core": "^12.6.2",
+    "@nestjs/platform-fastify": "^12.6.2",
+    "@nestjs/swagger": "^12.1.2",
     "@nursery-co/contracts": "*",
     "@prisma/adapter-pg": "^7.10.1",
     "class-transformer": "^0.5.1",
@@ -36,6 +36,6 @@
     "@types/node": "^24.10.1",
     "eslint": "^9.39.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.46.0"
+    "typescript-eslint": "^8.74.0"
   }
 }
